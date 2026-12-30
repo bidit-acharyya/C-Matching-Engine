@@ -39,7 +39,24 @@ std::vector<Trade> OrderBook::add_limit(const Order& incoming) {
                 index_.erase(best_asks.begin()->id);
                 best_asks.erase(best_asks.begin());
                 if (best_asks.empty()) {
-                    asks_.erase(level_it->first);
+                    asks_.erase(level_it);
+                }
+            }
+        }
+    }
+    else {
+        while (!bids_.empty() && best_bid() >= incoming.price && remaining > 0) {
+            auto level_it = bids_.begin();
+            auto& best_bids = level_it->second;
+            uint32_t trade_shares = std::min(remaining, best_bids.begin()->shares);
+            trades.push_back({best_bids.begin()->id, incoming.id, best_bids.begin()->price, trade_shares});
+            best_bids.begin()->shares -= trade_shares;
+            remaining -= trade_shares;
+            if (best_bids.begin()->shares == 0) {
+                index_.erase(best_bids.begin()->id);
+                best_bids.erase(best_bids.begin());
+                if (best_bids.empty()) {
+                    bids_.erase(level_it);
                 }
             }
         }
