@@ -16,7 +16,7 @@ protected:
     }
 };
 
-// Example A: a buy for 50 at $10.01 exactly fills S2
+// a buy for 50 at $10.01 exactly fills S2
 TEST_F(BookTest, ExactFillAtBestPrice) {
     auto trades = book.add_limit({9001, 50, 100100, Side::Buy});
 
@@ -30,7 +30,7 @@ TEST_F(BookTest, ExactFillAtBestPrice) {
     EXPECT_EQ(book.best_ask(), 100100u);
 }
 
-// Example B: a buy for 100 at $10.01 exactly fills S2 and S3 with the remaining 20 shares resting in the book at $10.01
+// a buy for 100 at $10.01 exactly fills S2 and S3 with the remaining 20 shares resting in the book at $10.01
 TEST_F(BookTest, PartialFill) {
     auto trades = book.add_limit({9002, 100, 100100, Side::Buy});
 
@@ -44,7 +44,7 @@ TEST_F(BookTest, PartialFill) {
     EXPECT_EQ(book.best_ask(), 100200u);
 }
 
-// Example C: a buy for 40 at $10.00 has no match
+// a buy for 40 at $10.00 has no match
 TEST_F(BookTest, NoMatch) {
     auto trades = book.add_limit({9003, 40, 100000, Side::Buy});
 
@@ -56,7 +56,7 @@ TEST_F(BookTest, NoMatch) {
     EXPECT_EQ(book.best_ask(), 100100u);
 }
 
-// Example D: a buy for 200 at $10.02 fills S2, S3, and S1 with the remaining 20 shares resting in the book at $10.02
+// a buy for 200 at $10.02 fills S2, S3, and S1 with the remaining 20 shares resting in the book at $10.02
 TEST_F(BookTest, BuySweep) {
     auto trades = book.add_limit({9004, 200, 100200, Side::Buy});
 
@@ -71,7 +71,7 @@ TEST_F(BookTest, BuySweep) {
     EXPECT_FALSE(book.best_ask().has_value());
 }
 
-// Example E: a buy for 40 at $10.00 (which should rest behind B1), then a sell for 100 at $10.00, which fills B1 and partially fills the incoming buy
+// a buy for 40 at $10.00 (which should rest behind B1), then a sell for 100 at $10.00, which fills B1 and partially fills the incoming buy
 TEST_F(BookTest, TimePriority) {
     auto trades1 = book.add_limit({9003, 40, 100000, Side::Buy});
 
@@ -93,7 +93,7 @@ TEST_F(BookTest, TimePriority) {
     EXPECT_EQ(book.best_ask(), 100100u);
 }
 
-// Example F: a sell for 150 at $9.99 that fills B1 and B2 with 10 shares resting in the book at $9.99
+// a sell for 150 at $9.99 that fills B1 and B2 with 10 shares resting in the book at $9.99
 TEST_F(BookTest, SellSweep) {
     auto trades = book.add_limit({9006, 150, 99900, Side::Sell});
 
