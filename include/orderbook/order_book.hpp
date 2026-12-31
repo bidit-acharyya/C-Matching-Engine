@@ -44,6 +44,30 @@ private:
     std::map<uint32_t, std::list<Order>, std::greater<uint32_t>> bids_;
 
     std::unordered_map<uint64_t, std::list<Order>::iterator> index_;
+
+    /*
+     * Book is the map (asks_ or bids_) to match against
+     * Crosses is the function to takes resting level's price and incoming order's price to determine if they can trade
+     */
+    template <typename Book, typename Crosses>
+    void match(Book& opposite, Crosses crosses, const Order& incoming, uint32_t& remaining, std::vector<Trade>& trades) {
+        auto level_it = opposite.begin();
+        while (!opposite.empty() && crosses(level_it->first, incoming.price) && remaining > 0) {
+            auto& best = level_it->second;
+            uint32_t trade_shares = std::min(remaining, best.begin()->shares);
+            trades.push_back({best.begin()->id, incoming.id, best.begin()->price, trade_shares});
+            best.begin()->shares -= trade_shares;
+            remaining -= trade_shares;
+            if (best.begin()->shares == 0) {
+                index_.erase(best.begin()->id);
+                best.erase(best.begin());
+                if (best.empty()) {
+                    opposite.erase(level_it);
+                }
+            }
+            level_it = opposite.begin();
+        }
+    }
 };
 
 }  // namespace ob
