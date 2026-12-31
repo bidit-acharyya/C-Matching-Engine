@@ -106,3 +106,116 @@ TEST_F(BookTest, SellSweep) {
     EXPECT_FALSE(book.best_bid().has_value());
     EXPECT_EQ(book.best_ask(), 99900u);
 }
+
+// cancel S2, so S3 becomes the front of its level
+TEST_F(BookTest, CancelFrontOfLevel) {
+    EXPECT_TRUE(book.cancel(1002));
+    EXPECT_EQ(book.find(1002), nullptr);
+    EXPECT_EQ(book.best_ask(), 100100u);
+    EXPECT_EQ(book.best_bid(), 100000u);
+
+    auto trades = book.add_limit({9007, 30, 100100, Side::Buy});
+    std::vector<Trade> expected = {{1003, 9007, 100100, 30}};
+    EXPECT_EQ(trades, expected);
+    EXPECT_EQ(book.find(1003), nullptr);
+    EXPECT_EQ(book.find(9007), nullptr);
+    EXPECT_EQ(book.best_bid(), 100000u);
+    EXPECT_EQ(book.best_ask(), 100200u);
+}
+
+// a sell for 20 at $10.01 so that S3 is the middle of its level, so after canceling S3, a sweep of its level does not execute it
+TEST_F(BookTest, CancelMiddle) {
+    auto trades1 = book.add_limit({9009, 20, 100100, Side::Sell});
+    std::vector<Trade> expected1 = {};
+    EXPECT_EQ(trades1, expected1);
+    EXPECT_TRUE(book.cancel(1003));
+    EXPECT_EQ(book.find(1003), nullptr);
+    
+    auto trades2 = book.add_limit({9010, 70, 100100, Side::Buy});
+    std::vector<Trade> expected2 = {{1002, 9010, 100100, 50}, {9009, 9010, 100100, 20}};
+    EXPECT_EQ(trades2, expected2);
+    EXPECT_EQ(book.find(1002), nullptr);
+    EXPECT_EQ(book.find(9009), nullptr);
+    EXPECT_EQ(book.find(9010), nullptr);
+    EXPECT_EQ(book.best_ask(), 100200u);
+    EXPECT_EQ(book.best_bid(), 100000u);
+}
+
+// cancel S1, which is the last at its level, so a buy for 200 at $10.02 fills S2 and S3 at $10.01, but nothing at $10.02
+TEST_F(BookTest, CancelLastAtLevel) {
+    EXPECT_TRUE(book.cancel(1001));
+    EXPECT_EQ(book.find(1001), nullptr);
+
+    auto trades = book.add_limit({9011, 200, 100200, Side::Buy});
+    std::vector<Trade> expected = {{1002, 9011, 100100, 50}, {1003, 9011, 100100, 30}};
+    EXPECT_EQ(trades, expected);
+    EXPECT_EQ(book.find(1002), nullptr);
+    EXPECT_EQ(book.find(1003), nullptr);
+    ASSERT_NE(book.find(9011), nullptr);
+    EXPECT_EQ(book.find(9011)->shares, 120u);
+    EXPECT_FALSE(book.best_ask().has_value());
+    EXPECT_EQ(book.best_bid(), 100200u);
+}
+
+// cancel B1, so best bid becomes $9.99
+TEST_F(BookTest, CancelOnlyOrderOnBestLevel) {
+    EXPECT_TRUE(book.cancel(2001));
+    EXPECT_EQ(book.find(2001), nullptr);
+    EXPECT_EQ(book.best_bid(), 99900u);
+    EXPECT_EQ(book.best_ask(), 100100u);    
+}
+
+// cancel unknown order id returns false and book is unchanged
+TEST_F(BookTest, CancelUnknownOrderId) {
+    EXPECT_FALSE(book.cancel(9999));
+    EXPECT_EQ(book.best_bid(), 100000u);
+    EXPECT_EQ(book.best_ask(), 100100u);
+    EXPECT_EQ(book.find(1001)->shares, 100u);
+    EXPECT_EQ(book.find(1002)->shares, 50u);
+    EXPECT_EQ(book.find(1003)->shares, 30u);
+    EXPECT_EQ(book.find(2001)->shares, 80u);
+    EXPECT_EQ(book.find(2002)->shares, 60u);
+}
+
+// reduce S2 by 20 so it has 30 remaining and remains top of its level
+TEST_F(BookTest, ReducePartial) {
+    EXPECT_TRUE(book.reduce(1002, 20));
+    ASSERT_NE(book.find(1002), nullptr);
+    EXPECT_EQ(book.find(1002)->shares, 30u);
+    EXPECT_EQ(book.best_ask(), 100100u);
+
+    auto trades = book.add_limit({9008, 20, 100100, Side::Buy});
+    std::vector<Trade> expected = {{1002, 9008, 100100, 20}};
+    EXPECT_EQ(trades, expected);
+    EXPECT_EQ(book.find(1002)->shares, 10u);
+    EXPECT_EQ(book.find(1003)->shares, 30u);
+    EXPECT_EQ(book.find(9008), nullptr);
+    EXPECT_EQ(book.best_ask(), 100100u);
+}
+
+// reduce S3 by 30 so it has 0 remaining and is removed from the book
+TEST_F(BookTest, ReduceFull) {
+    EXPECT_TRUE(book.reduce(1003, 30));
+    EXPECT_EQ(book.find(1003), nullptr);
+    EXPECT_EQ(book.best_ask(), 100100u);
+}
+
+// reduce S3 by 50, which is more than its remaining shares, so book remains unchanged
+TEST_F(BookTest, ReducePastZero) {
+    EXPECT_FALSE(book.reduce(1003, 50));
+    ASSERT_NE(book.find(1003), nullptr);
+    EXPECT_EQ(book.find(1003)->shares, 30u);
+    EXPECT_EQ(book.best_ask(), 100100u);
+}
+
+// reduce on an id that isn't in the book returns false and changes nothing
+TEST_F(BookTest, ReduceUnknownId) {
+    EXPECT_FALSE(book.reduce(9999, 10));
+    EXPECT_EQ(book.best_ask(), 100100u);
+    EXPECT_EQ(book.best_bid(), 100000u);
+    EXPECT_EQ(book.find(1001)->shares, 100u);
+    EXPECT_EQ(book.find(1002)->shares, 50u);
+    EXPECT_EQ(book.find(1003)->shares, 30u);
+    EXPECT_EQ(book.find(2001)->shares, 80u);
+    EXPECT_EQ(book.find(2002)->shares, 60u);
+}

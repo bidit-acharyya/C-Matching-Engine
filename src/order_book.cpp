@@ -49,4 +49,17 @@ namespace ob {
         return trades;
     }
 
+    bool OrderBook::cancel(uint64_t id) {
+        return false;
+    }
+
+    bool OrderBook::reduce(uint64_t id, uint32_t shares) {
+        return false;
+    }
+
+    std::vector<Trade> OrderBook::replace(uint64_t old_id, const Order& new_order) {
+        return {};
+    }
+
+
 }  // namespace ob

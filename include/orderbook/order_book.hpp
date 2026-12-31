@@ -36,6 +36,10 @@ public:
     // The order with this id as it now stands, or nullptr if not in the book.
     const Order* find(uint64_t id) const;
 
+    bool cancel(uint64_t id);
+    bool reduce(uint64_t id, uint32_t shares);
+    std::vector<Trade> replace(uint64_t old_id, const Order& new_order);
+
 private:
     // price -> queue of orders at that price, lowest price first
     std::map<uint32_t, std::list<Order>> asks_;
