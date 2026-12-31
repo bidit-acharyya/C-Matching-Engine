@@ -7,6 +7,7 @@ using namespace ob;
 class BookTest : public ::testing::Test {
 protected:
     OrderBook book;
+    const Trade dummy = {0, 0, 0, 0};
     void SetUp() override {
         book.add_limit({1001, 100, 100200, Side::Sell});  // S1
         book.add_limit({1002,  50, 100100, Side::Sell});  // S2
@@ -170,10 +171,15 @@ TEST_F(BookTest, CancelUnknownOrderId) {
     EXPECT_FALSE(book.cancel(9999));
     EXPECT_EQ(book.best_bid(), 100000u);
     EXPECT_EQ(book.best_ask(), 100100u);
+    ASSERT_NE(book.find(1001), nullptr);
     EXPECT_EQ(book.find(1001)->shares, 100u);
+    ASSERT_NE(book.find(1002), nullptr);
     EXPECT_EQ(book.find(1002)->shares, 50u);
+    ASSERT_NE(book.find(1003), nullptr);
     EXPECT_EQ(book.find(1003)->shares, 30u);
+    ASSERT_NE(book.find(2001), nullptr);
     EXPECT_EQ(book.find(2001)->shares, 80u);
+    ASSERT_NE(book.find(2002), nullptr);
     EXPECT_EQ(book.find(2002)->shares, 60u);
 }
 
@@ -187,7 +193,9 @@ TEST_F(BookTest, ReducePartial) {
     auto trades = book.add_limit({9008, 20, 100100, Side::Buy});
     std::vector<Trade> expected = {{1002, 9008, 100100, 20}};
     EXPECT_EQ(trades, expected);
+    ASSERT_NE(book.find(1002), nullptr);
     EXPECT_EQ(book.find(1002)->shares, 10u);
+    ASSERT_NE(book.find(1003), nullptr);
     EXPECT_EQ(book.find(1003)->shares, 30u);
     EXPECT_EQ(book.find(9008), nullptr);
     EXPECT_EQ(book.best_ask(), 100100u);
@@ -213,9 +221,142 @@ TEST_F(BookTest, ReduceUnknownId) {
     EXPECT_FALSE(book.reduce(9999, 10));
     EXPECT_EQ(book.best_ask(), 100100u);
     EXPECT_EQ(book.best_bid(), 100000u);
+    ASSERT_NE(book.find(1001), nullptr);
     EXPECT_EQ(book.find(1001)->shares, 100u);
+    ASSERT_NE(book.find(1002), nullptr);
     EXPECT_EQ(book.find(1002)->shares, 50u);
+    ASSERT_NE(book.find(1003), nullptr);
     EXPECT_EQ(book.find(1003)->shares, 30u);
+    ASSERT_NE(book.find(2001), nullptr);
     EXPECT_EQ(book.find(2001)->shares, 80u);
+    ASSERT_NE(book.find(2002), nullptr);
+    EXPECT_EQ(book.find(2002)->shares, 60u);
+}
+
+// replace B1 with a new buy for 40 shares at $9.98, which should not cross existing asks
+TEST_F(BookTest, ReplaceNonCrossing) {
+    std::vector<Trade> out = {dummy};
+    bool success = book.replace(2001, {3001, 40, 99800, Side::Buy}, out);
+    EXPECT_EQ(out, std::vector<Trade>{});
+    EXPECT_TRUE(success);
+    EXPECT_EQ(book.find(2001), nullptr);
+    ASSERT_NE(book.find(3001), nullptr);
+    EXPECT_EQ(book.find(3001)->shares, 40u);
+    EXPECT_EQ(book.find(3001)->price, 99800u);
+    EXPECT_EQ(book.find(3001)->side, Side::Buy);
+    EXPECT_EQ(book.best_bid(), 99900u);
+    EXPECT_EQ(book.best_ask(), 100100u);
+}
+
+// replace S2, the top of the $10.01 level, with a new sell for the same shares and price, ensuring it does not remain top of its level
+TEST_F(BookTest, ReplaceLosesPriority) {
+    std::vector<Trade> out = {dummy};
+    bool success = book.replace(1002, {3002, 50, 100100, Side::Sell}, out);
+    EXPECT_EQ(out, std::vector<Trade>{});
+    EXPECT_TRUE(success);
+    EXPECT_EQ(book.find(1002), nullptr);
+    ASSERT_NE(book.find(3002), nullptr);
+    EXPECT_EQ(book.find(3002)->shares, 50u);
+    EXPECT_EQ(book.find(3002)->price, 100100u);
+    EXPECT_EQ(book.find(3002)->side, Side::Sell);
+
+    auto trades = book.add_limit({3003, 80, 100100, Side::Buy});
+    std::vector<Trade> expected = {{1003, 3003, 100100, 30}, {3002, 3003, 100100, 50}};
+    EXPECT_EQ(trades, expected);
+    EXPECT_EQ(book.find(1003), nullptr);
+    EXPECT_EQ(book.find(3002), nullptr);
+    EXPECT_EQ(book.find(3003), nullptr);
+    EXPECT_EQ(book.best_ask(), 100200u);
+    EXPECT_EQ(book.best_bid(), 100000u);
+}
+
+// replace B1 with a new buy for 100 shares at $10.01, which should cross existing asks
+TEST_F(BookTest, ReplaceCrossing) {
+    std::vector<Trade> out = {dummy};
+    bool success = book.replace(2001, {3003, 100, 100100, Side::Buy}, out);
+    std::vector<Trade> expected = {{1002, 3003, 100100, 50}, {1003, 3003, 100100, 30}};
+    EXPECT_EQ(out, expected);
+    EXPECT_TRUE(success);
+    EXPECT_EQ(book.find(2001), nullptr);
+    ASSERT_NE(book.find(3003), nullptr);
+    EXPECT_EQ(book.find(3003)->shares, 20u);
+    EXPECT_EQ(book.find(3003)->price, 100100u);
+    EXPECT_EQ(book.find(3003)->side, Side::Buy);
+    EXPECT_EQ(book.best_ask(), 100200u);
+    EXPECT_EQ(book.best_bid(), 100100u);
+}
+
+// replace unknown order id returns false
+TEST_F(BookTest, ReplaceUnknownOrderId) {
+    std::vector<Trade> out = {dummy};
+    bool success = book.replace(9999, {3004, 100, 100100, Side::Buy}, out);
+    EXPECT_FALSE(success);
+    EXPECT_EQ(out, std::vector<Trade>{dummy});
+    EXPECT_EQ(book.best_bid(), 100000u);
+    EXPECT_EQ(book.best_ask(), 100100u);
+    ASSERT_NE(book.find(1001), nullptr);
+    EXPECT_EQ(book.find(1001)->shares, 100u);
+    ASSERT_NE(book.find(1002), nullptr);
+    EXPECT_EQ(book.find(1002)->shares, 50u);
+    ASSERT_NE(book.find(1003), nullptr);
+    EXPECT_EQ(book.find(1003)->shares, 30u);
+    ASSERT_NE(book.find(2001), nullptr);
+    EXPECT_EQ(book.find(2001)->shares, 80u);
+    ASSERT_NE(book.find(2002), nullptr);
+    EXPECT_EQ(book.find(2002)->shares, 60u);
+}
+
+// replace using an existing order id returns false
+TEST_F(BookTest, ReplaceNewIdAlreadyExists) {
+    std::vector<Trade> out = {dummy};
+    bool success = book.replace(2001, {1002, 100, 100100, Side::Buy}, out);
+    EXPECT_FALSE(success);
+    EXPECT_EQ(out, std::vector<Trade>{dummy});
+    EXPECT_EQ(book.best_bid(), 100000u);
+    EXPECT_EQ(book.best_ask(), 100100u);
+    ASSERT_NE(book.find(1001), nullptr);
+    EXPECT_EQ(book.find(1001)->shares, 100u);
+    ASSERT_NE(book.find(1002), nullptr);
+    EXPECT_EQ(book.find(1002)->shares, 50u);
+    ASSERT_NE(book.find(1003), nullptr);
+    EXPECT_EQ(book.find(1003)->shares, 30u);
+    ASSERT_NE(book.find(2001), nullptr);
+    EXPECT_EQ(book.find(2001)->shares, 80u);
+    ASSERT_NE(book.find(2002), nullptr);
+    EXPECT_EQ(book.find(2002)->shares, 60u);
+}
+
+// replace an order with a different side, should default to existing side
+TEST_F(BookTest, ReplaceDifferentSide) {
+    std::vector<Trade> out = {dummy};
+    bool success = book.replace(2001, {3004, 40, 99800, Side::Sell}, out);
+    EXPECT_EQ(out, std::vector<Trade>{});
+    EXPECT_TRUE(success);
+    EXPECT_EQ(book.find(2001), nullptr);
+    ASSERT_NE(book.find(3004), nullptr);
+    EXPECT_EQ(book.find(3004)->shares, 40u);
+    EXPECT_EQ(book.find(3004)->price, 99800u);
+    EXPECT_EQ(book.find(3004)->side, Side::Buy);
+    EXPECT_EQ(book.best_ask(), 100100u);
+    EXPECT_EQ(book.best_bid(), 99900u);
+}
+
+// replace an order using the same id should return false
+TEST_F(BookTest, ReplaceSameId) {
+    std::vector<Trade> out = {dummy};
+    bool success = book.replace(2001, {2001, 100, 100100, Side::Buy}, out);
+    EXPECT_FALSE(success);
+    EXPECT_EQ(out, std::vector<Trade>{dummy});
+    EXPECT_EQ(book.best_bid(), 100000u);
+    EXPECT_EQ(book.best_ask(), 100100u);
+    ASSERT_NE(book.find(1001), nullptr);
+    EXPECT_EQ(book.find(1001)->shares, 100u);
+    ASSERT_NE(book.find(1002), nullptr);
+    EXPECT_EQ(book.find(1002)->shares, 50u);
+    ASSERT_NE(book.find(1003), nullptr);
+    EXPECT_EQ(book.find(1003)->shares, 30u);
+    ASSERT_NE(book.find(2001), nullptr);
+    EXPECT_EQ(book.find(2001)->shares, 80u);
+    ASSERT_NE(book.find(2002), nullptr);
     EXPECT_EQ(book.find(2002)->shares, 60u);
 }

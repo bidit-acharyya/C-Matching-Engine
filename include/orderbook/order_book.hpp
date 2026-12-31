@@ -38,7 +38,7 @@ public:
 
     bool cancel(uint64_t id);
     bool reduce(uint64_t id, uint32_t shares);
-    std::vector<Trade> replace(uint64_t old_id, const Order& new_order);
+    bool replace(uint64_t old_id, const Order& new_order, std::vector<Trade>& out);
 
 private:
     // price -> queue of orders at that price, lowest price first

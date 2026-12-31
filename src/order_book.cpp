@@ -89,8 +89,8 @@ namespace ob {
         return true;
     }
 
-    std::vector<Trade> OrderBook::replace(uint64_t old_id, const Order& new_order) {
-        return {};
+    bool OrderBook::replace(uint64_t old_id, const Order& new_order, std::vector<Trade>& out) {
+        return false;
     }
 
 
