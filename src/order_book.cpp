@@ -1,5 +1,8 @@
 #include "orderbook/order_book.hpp"
 
+#include <algorithm>
+#include <iterator>
+
 namespace ob {
 
     std::optional<uint32_t> OrderBook::best_bid() const {
@@ -90,10 +93,11 @@ namespace ob {
     }
 
     bool OrderBook::replace(uint64_t old_id, const Order& new_order, std::vector<Trade>& out) {
-        if (index_.find(old_id) == index_.end() || index_.find(new_order.id) != index_.end()) {
+        auto old_it = index_.find(old_id);
+        if (old_it == index_.end() || index_.find(new_order.id) != index_.end()) {
             return false;
         }
-        Side side = index_[old_id]->side;
+        Side side = old_it->second->side;
         cancel(old_id);
         Order order = new_order;
         order.side = side;

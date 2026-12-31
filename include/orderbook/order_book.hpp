@@ -1,11 +1,15 @@
 #pragma once
+
 #include <cstdint>
-#include <optional>
-#include <vector>
+
+#include <algorithm>
 #include <functional>   // std::greater
-#include <map>
-#include <unordered_map>
+#include <iterator>
 #include <list>
+#include <map>
+#include <optional>
+#include <unordered_map>
+#include <vector>
 
 namespace ob {
 

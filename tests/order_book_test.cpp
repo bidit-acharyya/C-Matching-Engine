@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+
 #include "orderbook/order_book.hpp"
 
 using namespace ob;
@@ -41,6 +42,8 @@ TEST_F(BookTest, PartialFill) {
     EXPECT_EQ(book.find(1003), nullptr);
     ASSERT_NE(book.find(9002), nullptr);
     EXPECT_EQ(book.find(9002)->shares, 20u);
+    EXPECT_EQ(book.find(9002)->price, 100100u);
+    EXPECT_EQ(book.find(9002)->side, Side::Buy);
     EXPECT_EQ(book.best_bid(), 100100u);
     EXPECT_EQ(book.best_ask(), 100200u);
 }
@@ -68,6 +71,8 @@ TEST_F(BookTest, BuySweep) {
     EXPECT_EQ(book.find(1001), nullptr);
     ASSERT_NE(book.find(9004), nullptr);
     EXPECT_EQ(book.find(9004)->shares, 20u);
+    EXPECT_EQ(book.find(9004)->price, 100200u);
+    EXPECT_EQ(book.find(9004)->side, Side::Buy);
     EXPECT_EQ(book.best_bid(), 100200u);
     EXPECT_FALSE(book.best_ask().has_value());
 }
@@ -88,6 +93,7 @@ TEST_F(BookTest, TimePriority) {
     std::vector<Trade> expected2 = {{2001, 9005, 100000, 80u}, {9003, 9005, 100000, 20u}};
     EXPECT_EQ(trades2, expected2);
     EXPECT_EQ(book.find(2001), nullptr);
+    EXPECT_EQ(book.find(9005), nullptr);
     ASSERT_NE(book.find(9003), nullptr);
     EXPECT_EQ(book.find(9003)->shares, 20u);
     EXPECT_EQ(book.best_bid(), 100000u);
@@ -104,6 +110,8 @@ TEST_F(BookTest, SellSweep) {
     EXPECT_EQ(book.find(2002), nullptr);
     ASSERT_NE(book.find(9006), nullptr);
     EXPECT_EQ(book.find(9006)->shares, 10u);
+    EXPECT_EQ(book.find(9006)->price, 99900u);
+    EXPECT_EQ(book.find(9006)->side, Side::Sell);
     EXPECT_FALSE(book.best_bid().has_value());
     EXPECT_EQ(book.best_ask(), 99900u);
 }
@@ -129,7 +137,10 @@ TEST_F(BookTest, CancelMiddle) {
     auto trades1 = book.add_limit({9009, 20, 100100, Side::Sell});
     std::vector<Trade> expected1 = {};
     EXPECT_EQ(trades1, expected1);
+    ASSERT_NE(book.find(9009), nullptr);
     EXPECT_TRUE(book.cancel(1003));
+    ASSERT_NE(book.find(9009), nullptr);
+    ASSERT_NE(book.find(1002), nullptr);
     EXPECT_EQ(book.find(1003), nullptr);
     
     auto trades2 = book.add_limit({9010, 70, 100100, Side::Buy});
@@ -154,6 +165,8 @@ TEST_F(BookTest, CancelLastAtLevel) {
     EXPECT_EQ(book.find(1003), nullptr);
     ASSERT_NE(book.find(9011), nullptr);
     EXPECT_EQ(book.find(9011)->shares, 120u);
+    EXPECT_EQ(book.find(9011)->price, 100200u);
+    EXPECT_EQ(book.find(9011)->side, Side::Buy);
     EXPECT_FALSE(book.best_ask().has_value());
     EXPECT_EQ(book.best_bid(), 100200u);
 }
@@ -206,6 +219,15 @@ TEST_F(BookTest, ReduceFull) {
     EXPECT_TRUE(book.reduce(1003, 30));
     EXPECT_EQ(book.find(1003), nullptr);
     EXPECT_EQ(book.best_ask(), 100100u);
+
+    auto trades = book.add_limit({9009, 50, 100100, Side::Buy});
+    std::vector<Trade> expected = {{1002, 9009, 100100, 50}};
+    EXPECT_EQ(trades, expected);
+    EXPECT_EQ(book.find(1002), nullptr);
+    EXPECT_EQ(book.find(9009), nullptr);
+    EXPECT_EQ(book.find(1003), nullptr);
+    EXPECT_EQ(book.best_ask(), 100200u);
+    EXPECT_EQ(book.best_bid(), 100000u);
 }
 
 // reduce S3 by 50, which is more than its remaining shares, so book remains unchanged
