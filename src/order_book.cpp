@@ -78,7 +78,15 @@ namespace ob {
     }
 
     bool OrderBook::reduce(uint64_t id, uint32_t shares) {
-        return false;
+        auto it = index_.find(id);
+        if (it == index_.end() || it->second->shares < shares) {
+            return false;
+        }
+        if (it->second->shares == shares) {
+            return cancel(id);
+        }
+        it->second->shares -= shares;
+        return true;
     }
 
     std::vector<Trade> OrderBook::replace(uint64_t old_id, const Order& new_order) {
