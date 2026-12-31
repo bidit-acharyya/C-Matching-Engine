@@ -90,7 +90,15 @@ namespace ob {
     }
 
     bool OrderBook::replace(uint64_t old_id, const Order& new_order, std::vector<Trade>& out) {
-        return false;
+        if (index_.find(old_id) == index_.end() || index_.find(new_order.id) != index_.end()) {
+            return false;
+        }
+        Side side = index_[old_id]->side;
+        cancel(old_id);
+        Order order = new_order;
+        order.side = side;
+        out = add_limit(order);
+        return true;
     }
 
 
