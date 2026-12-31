@@ -50,7 +50,31 @@ namespace ob {
     }
 
     bool OrderBook::cancel(uint64_t id) {
-        return false;
+        auto it = index_.find(id);
+        if (it == index_.end()) {
+            return false;
+        }
+        auto side = it->second->side;
+        auto price = it->second->price;
+        if (side == Side::Buy) {
+            auto& level = bids_.find(price)->second;
+            auto pos = it->second;
+            level.erase(pos);
+            index_.erase(it);
+            if (level.empty()) {
+                bids_.erase(price);
+            }
+        }
+        else {
+            auto& level = asks_.find(price)->second;
+            auto pos = it->second;
+            level.erase(pos);
+            index_.erase(it);
+            if (level.empty()) {
+                asks_.erase(price);
+            }
+        }
+        return true;
     }
 
     bool OrderBook::reduce(uint64_t id, uint32_t shares) {
