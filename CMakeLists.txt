@@ -27,3 +27,10 @@ target_compile_options(orderbook_tests PRIVATE -Wall -Wextra)
 
 include(GoogleTest)
 gtest_discover_tests(orderbook_tests)
+
+add_library(itch src/itch/decoder.cpp)
+target_include_directories(itch PUBLIC include)
+
+add_executable(itch_tests tests/itch_test.cpp)
+target_link_libraries(itch_tests PRIVATE itch GTest::gtest_main)
+gtest_discover_tests(itch_tests)

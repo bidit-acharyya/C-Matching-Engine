@@ -55,6 +55,8 @@ private:
 
     std::unordered_map<uint64_t, std::list<Order>::iterator> index_;
 
+    void rest(const Order& order);
+
     /*
      * Book is the map (asks_ or bids_) to match against
      * Crosses is the function to takes resting level's price and incoming order's price to determine if they can trade

@@ -5,6 +5,18 @@
 
 namespace ob {
 
+    void OrderBook::rest(const Order& order) {
+        if (order.side == Side::Buy) {
+            auto& level = bids_[order.price];
+            level.push_back(order);
+            index_[order.id] = std::prev(level.end());
+        } else {
+            auto& level = asks_[order.price];
+            level.push_back(order);
+            index_[order.id] = std::prev(level.end());
+        }
+    }
+
     std::optional<uint32_t> OrderBook::best_bid() const {
         if (!bids_.empty()) {
             return bids_.begin()->first;
@@ -37,17 +49,9 @@ namespace ob {
             match(bids_, [](uint32_t bid_price, uint32_t ask_price) { return ask_price <= bid_price; }, incoming, remaining, trades);
         }
         if (remaining > 0) {
-            Order rest = incoming;
-            rest.shares = remaining;
-            if (incoming.side == Side::Buy) {
-                auto& level = bids_[rest.price];
-                level.push_back(rest);
-                index_[rest.id] = std::prev(level.end());
-            } else {
-                auto& level = asks_[rest.price];
-                level.push_back(rest);
-                index_[rest.id] = std::prev(level.end());
-            }
+            Order remainder = incoming;
+            remainder.shares = remaining;
+            rest(remainder);  // call the member function to add the order to the book
         }
         return trades;
     }
@@ -106,7 +110,11 @@ namespace ob {
     }
 
     bool OrderBook::add_resting(const Order& order) {
-        return false;
+        if (index_.find(order.id) != index_.end()) {
+            return false;
+        }
+        rest(order);
+        return true;
     }
 
 
