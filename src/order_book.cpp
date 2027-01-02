@@ -105,5 +105,9 @@ namespace ob {
         return true;
     }
 
+    bool OrderBook::add_resting(const Order& order) {
+        return false;
+    }
+
 
 }  // namespace ob

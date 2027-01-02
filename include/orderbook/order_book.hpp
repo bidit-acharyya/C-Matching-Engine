@@ -44,6 +44,8 @@ public:
     bool reduce(uint64_t id, uint32_t shares);
     bool replace(uint64_t old_id, const Order& new_order, std::vector<Trade>& out);
 
+    bool add_resting(const Order& order);
+
 private:
     // price -> queue of orders at that price, lowest price first
     std::map<uint32_t, std::list<Order>> asks_;

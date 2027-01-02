@@ -18,6 +18,8 @@ protected:
     }
 };
 
+/***            find            ***/
+
 // a buy for 50 at $10.01 exactly fills S2
 TEST_F(BookTest, ExactFillAtBestPrice) {
     auto trades = book.add_limit({9001, 50, 100100, Side::Buy});
@@ -116,6 +118,8 @@ TEST_F(BookTest, SellSweep) {
     EXPECT_EQ(book.best_ask(), 99900u);
 }
 
+/***            cancel            ***/
+
 // cancel S2, so S3 becomes the front of its level
 TEST_F(BookTest, CancelFrontOfLevel) {
     EXPECT_TRUE(book.cancel(1002));
@@ -196,6 +200,8 @@ TEST_F(BookTest, CancelUnknownOrderId) {
     EXPECT_EQ(book.find(2002)->shares, 60u);
 }
 
+/***            reduce            ***/
+
 // reduce S2 by 20 so it has 30 remaining and remains top of its level
 TEST_F(BookTest, ReducePartial) {
     EXPECT_TRUE(book.reduce(1002, 20));
@@ -254,6 +260,8 @@ TEST_F(BookTest, ReduceUnknownId) {
     ASSERT_NE(book.find(2002), nullptr);
     EXPECT_EQ(book.find(2002)->shares, 60u);
 }
+
+/***            replace            ***/
 
 // replace B1 with a new buy for 40 shares at $9.98, which should not cross existing asks
 TEST_F(BookTest, ReplaceNonCrossing) {
@@ -381,4 +389,83 @@ TEST_F(BookTest, ReplaceSameId) {
     EXPECT_EQ(book.find(2001)->shares, 80u);
     ASSERT_NE(book.find(2002), nullptr);
     EXPECT_EQ(book.find(2002)->shares, 60u);
+}
+/***            add_resting            ***/
+// a buy at $10.01 (which crosses best ask) should be added as a resting order, so both it and S2 exist in the book
+TEST_F(BookTest, AddRestingBuyCrossingBestAsk) {
+    auto success = book.add_resting({3001, 100, 100100, Side::Buy});
+    EXPECT_TRUE(success);
+    ASSERT_NE(book.find(3001), nullptr);
+    EXPECT_EQ(book.find(3001)->shares, 100u);
+    EXPECT_EQ(book.find(3001)->price, 100100u);
+    EXPECT_EQ(book.find(3001)->side, Side::Buy);
+    ASSERT_NE(book.find(1002), nullptr);
+    EXPECT_EQ(book.find(1002)->shares, 50u);
+    EXPECT_EQ(book.find(1002)->price, 100100u);
+    EXPECT_EQ(book.find(1002)->side, Side::Sell);
+    EXPECT_EQ(book.best_ask(), 100100u);
+    EXPECT_EQ(book.best_bid(), 100100u);
+}
+
+// a sell at $10.01 is behind S3 in the book
+TEST_F(BookTest, AddToBackOfLevel) {
+    auto success = book.add_resting({3002, 20, 100100, Side::Sell});
+    EXPECT_TRUE(success);
+    ASSERT_NE(book.find(3002), nullptr);
+    EXPECT_EQ(book.find(3002)->shares, 20u);
+    EXPECT_EQ(book.find(3002)->price, 100100u);
+    EXPECT_EQ(book.find(3002)->side, Side::Sell);
+
+    auto trades2 = book.add_limit({3003, 100, 100100, Side::Buy});
+    std::vector<Trade> expected = {{1002, 3003, 100100, 50}, {1003, 3003, 100100, 30}, {3002, 3003, 100100, 20}};
+    EXPECT_EQ(trades2, expected);
+    EXPECT_EQ(book.find(1002), nullptr);
+    EXPECT_EQ(book.find(1003), nullptr);
+    EXPECT_EQ(book.find(3002), nullptr);
+    EXPECT_EQ(book.find(3003), nullptr);
+    EXPECT_EQ(book.best_ask(), 100200u);
+    EXPECT_EQ(book.best_bid(), 100000u);
+}
+
+// adding an order with a duplicate id should return false and not modify the book
+TEST_F(BookTest, AddDuplicateId) {
+    auto success = book.add_resting({1001, 100, 100100, Side::Buy});
+    EXPECT_FALSE(success);
+    EXPECT_EQ(book.best_bid(), 100000u);
+    EXPECT_EQ(book.best_ask(), 100100u);
+    ASSERT_NE(book.find(1001), nullptr);
+    EXPECT_EQ(book.find(1001)->shares, 100u);
+    EXPECT_EQ(book.find(1001)->price, 100200u);
+    ASSERT_NE(book.find(1002), nullptr);
+    EXPECT_EQ(book.find(1002)->shares, 50u);
+    ASSERT_NE(book.find(1003), nullptr);
+    EXPECT_EQ(book.find(1003)->shares, 30u);
+    ASSERT_NE(book.find(2001), nullptr);
+    EXPECT_EQ(book.find(2001)->shares, 80u);
+    ASSERT_NE(book.find(2002), nullptr);
+    EXPECT_EQ(book.find(2002)->shares, 60u);
+}
+
+// adding a new best bid that should not cross the best ask
+TEST_F(BookTest, AddBestBidNotCrossingBestAsk) {
+    auto success = book.add_resting({3004, 100, 100050, Side::Buy});
+    EXPECT_TRUE(success);
+    ASSERT_NE(book.find(3004), nullptr);
+    EXPECT_EQ(book.find(3004)->shares, 100u);
+    EXPECT_EQ(book.find(3004)->price, 100050u);
+    EXPECT_EQ(book.find(3004)->side, Side::Buy);
+    EXPECT_EQ(book.best_ask(), 100100u);
+    EXPECT_EQ(book.best_bid(), 100050u);
+}
+
+// adding a new best ask that should not cross the best bid
+TEST_F(BookTest, AddBestAskNotCrossingBestBid) {
+    auto success = book.add_resting({3005, 100, 100050, Side::Sell});
+    EXPECT_TRUE(success);
+    ASSERT_NE(book.find(3005), nullptr);
+    EXPECT_EQ(book.find(3005)->shares, 100u);
+    EXPECT_EQ(book.find(3005)->price, 100050u);
+    EXPECT_EQ(book.find(3005)->side, Side::Sell);
+    EXPECT_EQ(book.best_ask(), 100050u);
+    EXPECT_EQ(book.best_bid(), 100000u);
 }
