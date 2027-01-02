@@ -34,4 +34,13 @@ namespace itch {
         order.price = read_u32(msg + 32);
         return order;
     }
+
+    OrderDelete decode_order_delete(const uint8_t* msg) {
+        OrderDelete order;
+        order.stock_locate = read_u16(msg + 1);
+        order.tracking_num = read_u16(msg + 3);
+        order.timestamp_ns = read_u48(msg + 5);
+        order.order_ref = read_u64(msg + 11);
+        return order;
+    }
 }

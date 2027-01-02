@@ -18,3 +18,15 @@ TEST(ItchDecoder, AddOrder) {
     EXPECT_EQ(order.stock, "XYZ");
     EXPECT_EQ(order.price, 0x00018768);
 }
+
+TEST(ItchDecoder, OrderDelete) {
+    const uint8_t msg[19] = {
+        0x44, 0x00, 0x01, 0x00, 0x00, 0x1F, 0x1A, 0xCE, 0xD9, 0xF0, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0xE9
+    };
+    itch::OrderDelete order = itch::decode_order_delete(msg);
+    EXPECT_EQ(order.stock_locate, 0x0001);
+    EXPECT_EQ(order.tracking_num, 0x0000);
+    EXPECT_EQ(order.timestamp_ns, 0x1F1ACED9F000);
+    EXPECT_EQ(order.order_ref, 0x00000000000003E9);
+}
